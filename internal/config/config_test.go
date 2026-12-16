@@ -215,3 +215,21 @@ func readEnvFile(t *testing.T, path string) map[string]string {
 	}
 	return values
 }
+
+func TestProductionMLTransport(t *testing.T) {
+	for endpoint, valid := range map[string]bool{
+		"https://ml.example/api":  true,
+		"http://localhost:8000":   true,
+		"http://127.0.0.1:8000":   true,
+		"http://[::1]:8000":       true,
+		"http://ml.example":       false,
+		"https://user@ml.example": false,
+		"https:///missing-host":   false,
+		"ftp://localhost":         false,
+	} {
+		cfg := Config{Env: "prod", ML: MLConfig{BaseURL: endpoint, APIKey: strings.Repeat("x", 32)}}
+		if err := cfg.ValidateML(); (err == nil) != valid {
+			t.Errorf("ValidateML(%q) = %v, want valid=%t", endpoint, err, valid)
+		}
+	}
+}

@@ -505,7 +505,7 @@ POST /api/v1/farms
 ### Prerequisites
 
 ```bash
-- Go 1.25+
+- Go 1.26.12 or newer
 - Python 3.14 (the hashed lockfile is resolved for it)
 - PostgreSQL 14+
 - Redis 6+
@@ -533,6 +533,7 @@ REDIS_ADDR=127.0.0.1:6379
 RABBITMQ_URL=amqp://farmfusion:<RABBITMQ_PASS>@127.0.0.1:5672/
 
 # ML Service (generate with: openssl rand -hex 32)
+# In prod or production, use HTTPS outside loopback and point directly to the ML service. Redirects are rejected.
 ML_SERVICE_URL=http://127.0.0.1:8000
 ML_API_KEY=...
 

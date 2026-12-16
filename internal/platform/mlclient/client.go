@@ -29,10 +29,16 @@ type Client struct {
 // NewClient constructs an ML inference HTTP Client. apiKey is sent on every request; the
 // configuration layer guarantees it is set (config.ValidateML).
 func NewClient(baseURL, apiKey string, httpClient *http.Client, log *logger.Logger) *Client {
+	// Never forward the internal key or request body to a redirect target.
+	// Keep the caller's redirect policy intact for its other requests.
+	local := *httpClient
+	local.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
 	return &Client{
 		baseURL: strings.TrimRight(baseURL, "/"),
 		apiKey:  apiKey,
-		client:  httpClient,
+		client:  &local,
 		log:     log,
 	}
 }

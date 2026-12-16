@@ -315,7 +315,7 @@ func (c *Config) Validate() error {
 	return nil
 }
 
-// ValidateML verifies the shared secret used to authenticate calls to the internal ML service.
+// ValidateML checks the shared secret and its production transport.
 func (c *Config) ValidateML() error {
 	key := strings.TrimSpace(c.ML.APIKey)
 	if len(key) < minMLAPIKeyLength {
@@ -323,6 +323,17 @@ func (c *Config) ValidateML() error {
 	}
 	if isKnownExampleSecret(key) {
 		return errors.New("ML_API_KEY is the example value from the repository; generate a new one")
+	}
+	if c.IsProduction() {
+		u, err := url.Parse(c.ML.BaseURL)
+		if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+			return errors.New("ML_SERVICE_URL must be a base URL without credentials, query or fragment")
+		}
+		ip, _ := netip.ParseAddr(u.Hostname())
+		local := ip.IsLoopback() || strings.EqualFold(u.Hostname(), "localhost")
+		if u.Scheme != "https" && !(local && u.Scheme == "http") {
+			return errors.New("ML_SERVICE_URL requires HTTPS in production except on loopback")
+		}
 	}
 	return nil
 }

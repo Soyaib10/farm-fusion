@@ -27,7 +27,11 @@ async def lifespan(app: FastAPI):
     app.state.models = None
 
 
-docs_enabled = os.getenv("ENV") != "production"
+def enable_docs() -> bool:
+    return os.getenv("ENV", "").strip().lower() not in {"prod", "production"}
+
+
+docs_enabled = enable_docs()
 
 app = FastAPI(
     title="Farm Fusion ML Service",

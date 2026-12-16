@@ -62,3 +62,11 @@ def test_startup_refuses_weak_api_key(monkeypatch, key):
 
     with pytest.raises(RuntimeError, match="ML_API_KEY"):
         asyncio.run(start())
+
+
+@pytest.mark.parametrize("env,expected", [("production", False), (" PROD ", False), ("Production", False), ("development", True)])
+def test_docs_policy(monkeypatch, env, expected):
+    from app.main import enable_docs
+
+    monkeypatch.setenv("ENV", env)
+    assert enable_docs() is expected

@@ -61,3 +61,22 @@ func TestPostJSONPreservesCancellation(t *testing.T) {
 		t.Fatalf("got %v, want an error wrapping ErrUpstreamUnavailable", err)
 	}
 }
+
+func TestMLClientRejectsRedirects(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/predict/crop" {
+			t.Error("ML client followed a redirect")
+			return
+		}
+		http.Redirect(w, r, "/other", http.StatusTemporaryRedirect)
+	}))
+	defer srv.Close()
+	shared := srv.Client()
+	c := NewClient(srv.URL, "test-key", shared, logger.New(io.Discard, logger.LevelOff))
+	if _, err := c.PredictCrop(context.Background(), domain.CropQuery{}); !errors.Is(err, domain.ErrUpstreamUnavailable) {
+		t.Fatalf("redirect returned %v", err)
+	}
+	if shared.CheckRedirect != nil {
+		t.Fatal("changed shared client redirect policy")
+	}
+}
