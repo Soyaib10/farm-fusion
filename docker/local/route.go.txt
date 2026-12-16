@@ -1,0 +1,26 @@
+package main
+
+import (
+	"context"
+	"github.com/Soyaib10/farm-fusion/internal/config"
+	"github.com/Soyaib10/farm-fusion/internal/domain"
+	"github.com/Soyaib10/farm-fusion/internal/platform/mailer"
+	"github.com/Soyaib10/farm-fusion/internal/service/notification"
+	"os"
+	"strings"
+)
+
+type localRouter struct{ local, live notification.EmailSender }
+
+func (r localRouter) SendWeatherNotification(ctx context.Context, p *domain.NotificationPayload) (string, error) {
+	if target := os.Getenv("LOCAL_LIVE_TARGET"); target != "" && p.UserEmail == target && p.FarmName == "Dhaka Live Test" {
+		copy := *p
+		copy.UserEmail = os.Getenv("SMTP_USER")
+		return r.live.SendWeatherNotification(ctx, &copy)
+	}
+	return r.local.SendWeatherNotification(ctx, p)
+}
+func route(cfg config.SMTPConfig, warn func(error)) notification.EmailSender {
+	cfg.Password = strings.ReplaceAll(cfg.Password, " ", "")
+	return localRouter{mailer.NewSender(config.SMTPConfig{Host: "inbox", Port: 1025, From: "alerts@example.test"}, warn), mailer.NewSender(cfg, warn)}
+}

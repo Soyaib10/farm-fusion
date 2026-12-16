@@ -1,0 +1,61 @@
+x-go: &go
+  image: farm-fusion-local-go
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  depends_on:
+    postgres: {condition: service_healthy}
+    rabbitmq: {condition: service_healthy}
+    redis: {condition: service_healthy}
+x-db: &db
+  DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+x-jobs: &jobs
+  <<: *db
+  RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/
+services:
+  api:
+    <<: *go
+    build:
+      context: .
+      dockerfile: docker/local/Go.Dockerfile
+    command: ["/api"]
+    ports: ["127.0.0.1:8080:8080"]
+    environment:
+      <<: *db
+      SERVER_HOST: 0.0.0.0
+      ML_SERVICE_URL: http://ml:8000
+      ML_API_KEY: ${ML_API_KEY}
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+  scheduler:
+    <<: *go
+    command: ["/scheduler"]
+    environment:
+      <<: *jobs
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_DB: 1
+      OPENWEATHER_BASE_URL: http://forecast:8000/forecast
+      OPENWEATHER_API_KEY: sample
+  worker:
+    <<: *go
+    command: ["/worker"]
+    environment:
+      <<: *jobs
+      SMTP_HOST: inbox
+      SMTP_PORT: 1025
+      SMTP_FROM: alerts@example.test
+      SMTP_REQUIRE_TLS: "false"
+  inbox:
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    restart: unless-stopped
+    ports: ["127.0.0.1:8025:8025"]
+  forecast:
+    image: farm-fusion-ml
+    restart: unless-stopped
+    read_only: true
+    volumes: ["./docker/local/forecast.py:/forecast.py:ro"]
+    command: ["python","/forecast.py"]
+  ml:
+    image: farm-fusion-ml

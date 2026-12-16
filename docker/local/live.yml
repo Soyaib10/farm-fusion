@@ -1,0 +1,23 @@
+services:
+  scheduler:
+    environment:
+      REDIS_DB: 0
+      OPENWEATHER_BASE_URL: https://api.openweathermap.org/data/2.5/forecast
+      OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY:?missing weather key}
+      SCHEDULER_HOUR: ${SCHEDULER_HOUR:-5}
+      SCHEDULER_TIMEZONE: Asia/Dhaka
+  worker:
+    environment:
+      LOCAL_LIVE_TARGET: ${LOCAL_LIVE_TARGET:?set a dedicated test account}
+      SMTP_USER: ${SMTP_USER:?missing gmail address}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?missing gmail app password}
+      SMTP_HOST: smtp.gmail.com
+      SMTP_PORT: 587
+      SMTP_FROM: ${SMTP_USER}
+      SMTP_REQUIRE_TLS: "true"
+  seed:
+    image: farm-fusion-ml
+    profiles: ["setup"]
+    environment:
+      LOCAL_LIVE_TARGET: ${LOCAL_LIVE_TARGET:?set a dedicated test account}
+    command: ["python", "-"]
